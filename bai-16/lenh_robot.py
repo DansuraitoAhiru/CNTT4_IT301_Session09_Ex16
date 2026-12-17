@@ -46,104 +46,63 @@ def decode_v1(commands):
         else:   # Ký tự không thuộc L, R, U, D, chữ số hoặc ngoặc
             raise ValueError("Chuỗi lệnh không hợp lệ")
     return result  # trả về chuỗi đã giải nén
+# print(decode_v1("L3[R]11[3[LU]]"))
+
 
 def decode_v2(commands):
     """Cùng kết quả với decode_v1, cài theo giải pháp thứ hai."""
-     # Kiểm tra đầu vào phải là chuỗi.
     if not isinstance(commands, str):
         raise ValueError("Chuỗi lệnh không hợp lệ")
+    stack = [] # lưu chuỗi trc ngược và số lần lặp
+    current = ""  # lưu chuỗi đang giải nén
+    number = 0
+    has_number = False  # dùng để biết chương trình có vừa đọc được một số hay không
 
-    stack = []          # Lưu chuỗi trước ngoặc và số lần lặp.
-    current = ""        # Lưu phần chuỗi đang giải nén.
-    number = 0          # Lưu số lần lặp đang đọc.
-    has_number = False  # Đánh dấu đã đọc được chữ số hay chưa.
-
-    # Duyệt lần lượt từng ký tự trong chuỗi.
     for char in commands:
-
-        # Nếu gặp chữ số thì ghép vào số lần lặp.
         if char.isdigit():
             number = number * 10 + int(char)
-            has_number = True
-
-        # Nếu gặp ngoặc mở thì bắt đầu một nhóm mới.
-        elif char == "[":
-
-            # Ngoặc mở phải có số dương đứng trước.
-            if not has_number or number == 0:
+            has_number = True  # tb đang xét số đây
+        elif char == "[":   # bắt đầu 1 nhóm mới
+            if not has_number or number == 0:  # ngoặc mở phải có số dương đằng trc, ko thì vứt
                 raise ValueError("Chuỗi lệnh không hợp lệ")
+            stack.append((current, number))   # lưu chuỗi hiện tại và số lần lặp
 
-            # Lưu chuỗi hiện tại và số lần lặp vào Stack.
-            stack.append((current, number))
+            current = ""   # h bắt đầu lưu nd bên trong ngoặc
+            number = 0  # đặt lại số lần lặp để chuẩn bị đọc nhóm tiếp theo
+            has_number = False  # đánh dấu đã xử lý xong 1 chuỗi chữ số
 
-            # Bắt đầu lưu nội dung bên trong ngoặc.
-            current = ""
-
-            # Đặt lại số lần lặp để chuẩn bị đọc nhóm tiếp theo.
-            number = 0
-
-            # Đã xử lý xong số lần lặp.
-            has_number = False
-
-        # Nếu gặp ngoặc đóng thì kết thúc nhóm hiện tại.
-        elif char == "]":
-
-            # Phải có nhóm đang mở và không được còn số chưa xử lý.
+        elif char == "]":   # nghĩa là nhóm hiện tạo đã hết
             if not stack or has_number:
                 raise ValueError("Chuỗi lệnh không hợp lệ")
+            previous, repeat = stack.pop()  # lấy ra chuỗi trc ngoặc và số lần lặp
+            current = previous + current * repeat   # ghép chuỗi chữ số đã lặp
 
-            # Lấy chuỗi trước ngoặc và số lần lặp ra khỏi Stack.
-            previous, repeat = stack.pop()
-
-            # Ghép chuỗi trước ngoặc với phần bên trong đã nhân.
-            current = previous + current * repeat
-
-        # Nếu gặp lệnh di chuyển.
         elif char in "LRUD":
-
-            # Không được có số đứng ngay trước lệnh di chuyển.
-            if has_number:
+            if has_number:   # xem có số đứng trc chữ ko vd 12L thì ko hợp lệ
                 raise ValueError("Chuỗi lệnh không hợp lệ")
-
-            # Thêm lệnh di chuyển vào chuỗi hiện tại.
-            current += char
-
-        # Nếu là ký tự không hợp lệ thì báo lỗi.
-        else:
+            current += char # gắn chuỗi lại
+        else:   # nếu ký tự ngoài LRUD thì cũng cool
             raise ValueError("Chuỗi lệnh không hợp lệ")
 
-    # Nếu Stack còn phần tử thì vẫn còn ngoặc chưa đóng.
-    # Nếu còn số chưa xử lý thì cú pháp cũng không hợp lệ.
-    if stack or has_number:
+    if stack or has_number:   # nếu stack còn pt thì nghĩa là vẫn còn ngoặc, và còn số thì sau [] thì là sai
         raise ValueError("Chuỗi lệnh không hợp lệ")
-
-    # Trả về chuỗi đã giải nén.
-    return current
+    return current  # trả  về chuỗi đã giải nén
+# print(decode_v2("L3[R]11[3[LU]]"))
 
 
 def route_message(commands):
     """Thông báo cho bảng điều khiển robot, dùng giải pháp đã chọn."""
-     # Thử giải nén bằng V2 để xử lý được chuỗi lồng sâu.
     try:
         result = decode_v2(commands)
-
-    # Nếu cú pháp sai thì trả về thông báo từ chối.
     except ValueError:
         return "Từ chối: Chuỗi lệnh không hợp lệ"
-
-    # Đếm số lệnh sau khi giải nén.
-    total = len(result)
-
-    # Nếu dài hơn 12 ký tự thì chỉ hiển thị 12 ký tự đầu.
-    if total > 12:
+    total = len(result)   # đếm số lượng LRUD sau khi giải
+    if total > 12:   # nếu dài hơn 12 ký tự thì chỉ hiển thị 12 ký tự đầu
         display = result[:12] + "..."
-
-    # Nếu không quá 12 ký tự thì hiển thị toàn bộ.
     else:
-        display = result
-
-    # Trả về thông báo gồm số bước và chuỗi lệnh.
+        display = result  # ko thì show ra hết
     return f"{total} bước: {display}"
+# print(route_message("L2[R]11[3[L]]"))
 
 
 if __name__ == "__main__":
